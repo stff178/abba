@@ -38,6 +38,7 @@ const TransformationScene = (() => {
       const length = Math.min(duration, Math.max(.18, available - .14));
       scene.active = { fighter, age: 0, length };
       arena.ultCinematic.active = false;
+      arena.playTransformSound?.();
     }
 
     const current = scene.active;
@@ -172,7 +173,7 @@ const TransformationScene = (() => {
     const progress = current.age / current.length;
     const opacity = smooth(progress * 9) * (1 - smooth((progress - .8) / .2));
     const color = FighterForms.color(current.fighter);
-    const y = arena.centerY - 334 - Math.max(0, current.fighter.radius - 68) * 2.7;
+    const y = Math.max(245, arena.centerY - 334 - Math.max(0, current.fighter.radius - 68) * 1.1);
     ctx.save();
     ctx.globalAlpha = opacity;
     ctx.textAlign = 'center';

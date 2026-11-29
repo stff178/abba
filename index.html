@@ -478,9 +478,10 @@
       const CANVAS_W = 1080;
       const CANVAS_H = 1920;
       const ARENA_CX = CANVAS_W / 2;
-      const ARENA_CY = 1095;
+      const ARENA_CY = 770; // Kéo khung sàn đấu lên cao sát HUD trên (320 -> 1220)
       const ARENA_HALF_SIZE = 450;
       const DEFAULT_DURATION = 60;
+      const CHARACTER_SIZE_SCALE = 1.75; // Nhân vật to gấp 1.75 lần hiện tại
 
       function formatClock(seconds) {
         const total = Math.round(seconds * 10);
@@ -564,10 +565,10 @@
           return this.dest ? this.dest.stream.getAudioTracks() : [];
         },
 
-        tone({ freq = 220, endFreq = 70, dur = 0.12, type = 'triangle', gain = 0.16 }) {
+        tone({ freq = 220, endFreq = 70, dur = 0.12, type = 'triangle', gain = 0.16, delay = 0 }) {
           const ac = this.ensure();
           if (!ac || !this.masterBus) return;
-          const now = ac.currentTime;
+          const now = ac.currentTime + delay;
           const osc = ac.createOscillator();
           const g = ac.createGain();
           osc.type = type;
@@ -582,18 +583,51 @@
         },
 
         wall(spd = 1) { this.tone({ freq: 140 + spd * 80, endFreq: 60, dur: 0.08, type: 'sine', gain: 0.1 }); },
-        hit(crit = false) { this.tone({ freq: crit ? 430 : 240, endFreq: 65, dur: crit ? 0.17 : 0.11, type: crit ? 'sawtooth' : 'triangle', gain: crit ? 0.21 : 0.15 }); },
+        // Trúng đòn: Crit to và nặng hơn rõ rệt; Ultimate có âm vang riêng
+        hit(crit = false, isUltimate = false) {
+          if (isUltimate) {
+            this.tone({ freq: 180, endFreq: 36, dur: 0.34, type: 'sawtooth', gain: 0.32 });
+            this.tone({ freq: 640, endFreq: 180, dur: 0.24, type: 'triangle', gain: 0.22 });
+            return;
+          }
+          if (crit) {
+            this.tone({ freq: 520, endFreq: 55, dur: 0.24, type: 'sawtooth', gain: 0.35 });
+            this.tone({ freq: 160, endFreq: 38, dur: 0.22, type: 'square', gain: 0.24 });
+            this.tone({ freq: 1120, endFreq: 340, dur: 0.11, type: 'triangle', gain: 0.16 });
+          } else {
+            this.tone({ freq: 260, endFreq: 72, dur: 0.12, type: 'triangle', gain: 0.17 });
+          }
+        },
+        // Trượt / Né đòn: âm thanh gió vút đặc trưng
+        miss() {
+          this.tone({ freq: 760, endFreq: 240, dur: 0.13, type: 'sine', gain: 0.15 });
+          this.tone({ freq: 420, endFreq: 680, dur: 0.09, type: 'triangle', gain: 0.09, delay: 0.04 });
+        },
         block() { this.tone({ freq: 920, endFreq: 1440, dur: 0.16, type: 'sine', gain: 0.16 }); },
         bluePull() { this.tone({ freq: 320, endFreq: 110, dur: 0.32, type: 'sine', gain: 0.15 }); },
         redBlast() { this.tone({ freq: 520, endFreq: 55, dur: 0.3, type: 'sawtooth', gain: 0.24 }); },
         slash() { this.tone({ freq: 980, endFreq: 210, dur: 0.1, type: 'sawtooth', gain: 0.14 }); },
+        // Ultimate: hợp âm dâng năng lượng + bass sâu khác hẳn đòn thường
         ultimate() {
-          this.tone({ freq: 140, endFreq: 34, dur: 0.55, type: 'sawtooth', gain: 0.28 });
-          this.tone({ freq: 520, endFreq: 180, dur: 0.45, type: 'triangle', gain: 0.16 });
+          this.tone({ freq: 110, endFreq: 480, dur: 0.28, type: 'sawtooth', gain: 0.24 });
+          this.tone({ freq: 220, endFreq: 660, dur: 0.32, type: 'triangle', gain: 0.2, delay: 0.05 });
+          this.tone({ freq: 160, endFreq: 32, dur: 0.55, type: 'sawtooth', gain: 0.32, delay: 0.22 });
         },
+        // Biến hóa Final Form (< 20% máu, 1 giây): dâng năng lượng -> bùng nổ ở giây 0.42
+        transform() {
+          this.tone({ freq: 130, endFreq: 560, dur: 0.42, type: 'sawtooth', gain: 0.22 });
+          this.tone({ freq: 260, endFreq: 880, dur: 0.42, type: 'sine', gain: 0.18 });
+          this.tone({ freq: 880, endFreq: 220, dur: 0.56, type: 'triangle', gain: 0.28, delay: 0.42 });
+          this.tone({ freq: 165, endFreq: 38, dur: 0.58, type: 'sawtooth', gain: 0.34, delay: 0.42 });
+          this.tone({ freq: 1320, endFreq: 660, dur: 0.45, type: 'sine', gain: 0.16, delay: 0.44 });
+        },
+        // Kết liễu K.O: vụ nổ trầm cực đại + âm vang chiến thắng
         ko() {
-          this.tone({ freq: 150, endFreq: 24, dur: 0.85, type: 'sawtooth', gain: 0.32 });
-          this.tone({ freq: 360, endFreq: 42, dur: 0.6, type: 'square', gain: 0.14 });
+          this.tone({ freq: 190, endFreq: 24, dur: 0.95, type: 'sawtooth', gain: 0.38 });
+          this.tone({ freq: 440, endFreq: 52, dur: 0.65, type: 'square', gain: 0.2 });
+          this.tone({ freq: 523.25, endFreq: 523.25, dur: 0.35, type: 'triangle', gain: 0.18, delay: 0.22 });
+          this.tone({ freq: 659.25, endFreq: 659.25, dur: 0.45, type: 'triangle', gain: 0.2, delay: 0.34 });
+          this.tone({ freq: 783.99, endFreq: 1046.5, dur: 0.65, type: 'sine', gain: 0.22, delay: 0.46 });
         }
       };
 
@@ -614,7 +648,7 @@
           this.speed = config.speed || 455;
           this.critChance = config.critChance || 0.18;
           this.critMult = config.critMult || 1.5;
-          this.radius = config.radius || 62;
+          this.radius = Math.round((config.radius || 62) * CHARACTER_SIZE_SCALE);
           this.skills = config.skills || {};
           this.drawFallbackAvatar = config.drawFallbackAvatar;
           this.drawCustomEffects = config.drawCustomEffects;
@@ -1956,6 +1990,9 @@
           this.centerY = ARENA_CY;
           this.clashAge = 0;
           this.intensity = 0;
+          this.turnDuration = 1.5; // Đánh theo lượt: đổi turn mỗi 1.5 giây
+          this.turnOwner = 0;
+          this.turnTimer = 0;
           this.collisionCooldown = 0;
           this.hitStop = 0;
           this.finalFormStages = [null, null];
@@ -1998,9 +2035,21 @@
         }
 
         playCastSound(cast) {
+          if (cast.slot === 'ultimate') {
+            SoundFX.ultimate();
+            return;
+          }
           if (cast.contact) {
             if (['claws', 'sword', 'odm', 'baton', 'hammer'].includes(cast.action)) SoundFX.slash();
-          } else if (cast.slot === 'ultimate') SoundFX.redBlast();
+          }
+        }
+
+        playMissSound() {
+          SoundFX.miss();
+        }
+
+        playTransformSound() {
+          SoundFX.transform();
         }
 
         triggerUltimateCinematic(caster, text, color) {
@@ -2109,7 +2158,7 @@
           for (const f of this.fighters) {
             f.displayHp += (f.currentHp - f.displayHp) * Math.min(1, rawDt * 14);
             f.trailHp += (f.currentHp - f.trailHp) * Math.min(1, rawDt * 3.8);
-            f.hitFlash = Math.max(0, f.hitFlash - rawDt * 10); // ~0.1s white flash
+            f.hitFlash = Math.max(0, f.hitFlash - rawDt * 4.2); // Giữ hiệu ứng bị đánh trúng ~0.24s rõ nét
             f.ultScale += (1.0 - f.ultScale) * Math.min(1, rawDt * 5);
             if (f.activeSkillCallout) {
               f.activeSkillCallout.age += rawDt;
@@ -2128,6 +2177,13 @@
           }
 
           if (!this.koState) {
+            // Chuyển lượt (Turn-based) mỗi 1.5 giây: 1 bên tấn công, 1 bên chạy né
+            this.turnTimer += dt;
+            if (this.turnTimer >= this.turnDuration) {
+              this.turnTimer -= this.turnDuration;
+              this.turnOwner = 1 - this.turnOwner;
+            }
+
             for (let i = 0; i < 2; i++) {
               const f = this.fighters[i];
               const enemy = this.fighters[1 - i];
@@ -2482,6 +2538,7 @@
             if (dmgInfo.blocked) return { ...dmgInfo, amount: 0 };
             if (!opts.isDot && !opts.isReflect &&
                 (CombatMovement.avoids(defender, attacker, opts.attack) || FighterForms.dodge(this, defender, attacker))) {
+              SoundFX.miss();
               return { ...dmgInfo, blocked: true, amount: 0 };
             }
           }
@@ -2491,7 +2548,7 @@
           if (opts.skill && !opts.isDot && !opts.isReflect) SkillInk.impact(this, attacker, defender, opts.skill, opts);
           if (!opts.isDot) {
             defender.hitFlash = 1.0;
-            defender.motion.hit = .18;
+            defender.motion.hit = .28;
           }
           FighterForms.sync(this, defender);
 
@@ -2506,7 +2563,7 @@
           this.spawnFloatingText(fx, fy - 16, displayLabel, opts.color, opts.size);
 
           if (!opts.isDot) {
-            SoundFX.hit(opts.isCrit);
+            SoundFX.hit(Boolean(opts.isCrit), opts.skill?.slot === 'ultimate');
             this.addShake(opts.isFinisher ? 18 : opts.isPaced ? 3 : opts.isCrit ? 14 : 6);
             const count = opts.skill ? (opts.skill.power === 2 ? 8 : 5) : opts.isFinisher ? 28 : opts.isPaced ? 6 : opts.isCrit ? 22 : 12;
             const speed = opts.skill ? 230 : opts.isPaced ? 185 : 420;
@@ -2745,12 +2802,12 @@
 
           ctx.restore();
 
-          // Tên Ultimate lớn ở phía trên vòng tròn sàn đấu (không che tầm nhìn 2 quả bóng)
+          // Tên Ultimate lớn ở phía trên khung sàn đấu (không che tầm nhìn 2 quả bóng)
           if (this.ultCinematic.active) {
             const p = this.ultCinematic.timer / this.ultCinematic.duration;
             const sc = p < 0.25 ? 1.38 - (p / 0.25) * 0.38 : 1.0;
             ctx.save();
-            ctx.translate(ARENA_CX, 448);
+            ctx.translate(ARENA_CX, 294);
             ctx.scale(sc, sc);
             ctx.font = `900 72px 'Segoe UI', Impact, sans-serif`;
             ctx.textAlign = 'center';
@@ -2904,15 +2961,63 @@
           if (rig) UltimateAnimator.drawBack(ctx, rig);
           this.drawAvatarAt(f.char, 0, 0, r * (1.10 + style.form * .016), style);
           if (rig) UltimateAnimator.drawFront(ctx, rig);
-          if (f.hitFlash > .15) {
-            ctx.globalAlpha = style.opacity * f.hitFlash * .55;
-            ctx.strokeStyle = '#fff9f2';
-            ctx.lineWidth = 3.5;
+
+          // Hiệu ứng bị đánh trúng rõ nét áp dụng cho TẤT CẢ 28 nhân vật
+          const hitStrength = Math.max(f.hitFlash, style.pose === 'hit' ? 0.72 : 0);
+          if (hitStrength > 0.08) {
+            ctx.save();
+            // 1. Phủ chớp trắng-đỏ toàn thân khi dính đòn
+            ctx.globalAlpha = style.opacity * hitStrength * 0.34;
+            ctx.fillStyle = '#ff4d6d';
             ctx.beginPath();
-            ctx.arc(0, 0, r * 1.03, -.9, 1.05);
-            ctx.moveTo(-r, r * .13);
-            ctx.arc(0, 0, r * 1.03, 3, 4.65);
+            ctx.arc(0, 0, r * 1.06, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 2. Đường chấn động & sao va đập phong cách Anime/Manga quanh viền
+            ctx.globalAlpha = style.opacity * Math.min(1, hitStrength * 1.15);
+            ctx.strokeStyle = '#fff9f2';
+            ctx.lineWidth = Math.max(3.5, r * 0.045);
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 1.06, -0.95, 1.05);
+            ctx.moveTo(-r * 1.06, r * 0.12);
+            ctx.arc(0, 0, r * 1.06, 2.95, 4.7);
             ctx.stroke();
+
+            // 3. Biểu cảm nhăn mặt / chớp mắt "> <" + tia va đập góc mặt trên mọi nhân vật
+            const jitterX = Math.sin(this.time * 95) * r * 0.04 * hitStrength;
+            const jitterY = Math.cos(this.time * 110) * r * 0.03 * hitStrength;
+            ctx.translate(jitterX, jitterY);
+            ctx.strokeStyle = '#12131c';
+            ctx.lineWidth = Math.max(5, r * 0.075);
+            ctx.beginPath();
+            // Mắt trái ">"
+            ctx.moveTo(-r * 0.42, -r * 0.16);
+            ctx.lineTo(-r * 0.18, -r * 0.03);
+            ctx.lineTo(-r * 0.42, r * 0.1);
+            // Mắt phải "<"
+            ctx.moveTo(r * 0.42, -r * 0.16);
+            ctx.lineTo(r * 0.18, -r * 0.03);
+            ctx.lineTo(r * 0.42, r * 0.1);
+            ctx.stroke();
+
+            ctx.strokeStyle = '#fff8e8';
+            ctx.lineWidth = Math.max(2.6, r * 0.035);
+            ctx.stroke();
+
+            // 4. Dấu chớp va đập (impact cross-burst) & giọt mồ hôi bay ra
+            const bx = (f.side === 0 ? -1 : 1) * r * 0.72;
+            const by = -r * 0.62;
+            ctx.strokeStyle = '#ffd60a';
+            ctx.lineWidth = Math.max(3, r * 0.04);
+            ctx.beginPath();
+            for (let k = 0; k < 4; k++) {
+              const ang = k * Math.PI / 2 + 0.4;
+              ctx.moveTo(bx + Math.cos(ang) * r * 0.08, by + Math.sin(ang) * r * 0.08);
+              ctx.lineTo(bx + Math.cos(ang) * r * 0.28, by + Math.sin(ang) * r * 0.28);
+            }
+            ctx.stroke();
+            ctx.restore();
           }
           ctx.restore();
 
@@ -2928,12 +3033,12 @@
             ctx.restore();
           }
 
-          // 6. Huy hiệu số máu hình viên thuốc ngay đáy avatar nhân vật (gọn hơn 30% so với ảnh mẫu)
+          // 6. Huy hiệu số máu hình viên thuốc ngay đáy avatar nhân vật
           ctx.save();
-          const pillW = r * 1.16;
-          const pillH = r * 0.52;
+          const pillW = r * 0.84;
+          const pillH = r * 0.36;
           const pillX = f.x - pillW / 2;
-          const pillY = f.y + r * 1.17 - pillH / 2;
+          const pillY = f.y + r * 1.06 - pillH / 2;
 
           ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
           ctx.shadowBlur = 10;
@@ -3085,25 +3190,28 @@
           const p2 = this.fighters[1];
 
           ctx.save();
-          ctx.font = `900 44px 'Segoe UI', Impact, sans-serif`;
+          ctx.font = `900 42px 'Segoe UI', Impact, sans-serif`;
           ctx.textAlign = 'center';
           ctx.fillStyle = '#ffffff';
           ctx.shadowColor = 'rgba(0, 243, 255, 0.45)';
           ctx.shadowBlur = 16;
-          ctx.fillText(`${p1.char.name}  VS  ${p2.char.name}`, ARENA_CX, 112);
+          ctx.fillText(`${p1.char.name}  VS  ${p2.char.name}`, ARENA_CX, 66);
 
-          ctx.font = `700 22px 'Segoe UI', sans-serif`;
+          ctx.font = `700 20px 'Segoe UI', sans-serif`;
           ctx.shadowBlur = 0;
-          ctx.fillStyle = this.clashAge > 0 ? '#c6afff' : '#9aa3c4';
+          const attacker = this.fighters[this.turnOwner];
+          ctx.fillStyle = this.clashAge > 0 ? '#c6afff' : (attacker ? FighterForms.color(attacker) : '#9aa3c4');
           ctx.fillText(
-            this.clashAge > 0 ? 'ARENA CLASH' : 'LORE ACCURATE ARENA • WHO WINS?',
+            this.clashAge > 0
+              ? 'ARENA CLASH'
+              : `⚔️ TURN: ${attacker?.char.name || ''} ATTACKING`,
             ARENA_CX,
-            150
+            98
           );
           ctx.restore();
 
-          this.drawFighterHUD(p1, 48, 200, 445, true);
-          this.drawFighterHUD(p2, CANVAS_W - 48 - 445, 200, 445, false);
+          this.drawFighterHUD(p1, 48, 140, 445, true);
+          this.drawFighterHUD(p2, CANVAS_W - 48 - 445, 140, 445, false);
 
           // Huy hiệu VS giữa 2 thanh trạng thái
           ctx.save();
@@ -3111,15 +3219,15 @@
           ctx.strokeStyle = 'rgba(255,255,255,0.25)';
           ctx.lineWidth = 4;
           ctx.beginPath();
-          ctx.arc(ARENA_CX, 242, 36, 0, Math.PI * 2);
+          ctx.arc(ARENA_CX, 182, 34, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
 
-          ctx.font = `900 30px 'Segoe UI', Impact, sans-serif`;
+          ctx.font = `900 28px 'Segoe UI', Impact, sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillStyle = '#ffd60a';
-          ctx.fillText('VS', ARENA_CX, 244);
+          ctx.fillText('VS', ARENA_CX, 184);
           ctx.restore();
         }
 
@@ -3231,8 +3339,9 @@
           ctx.save();
           ctx.textAlign = 'center';
           ctx.font = `700 28px 'Segoe UI', sans-serif`;
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.56)';
-          ctx.fillText('Comment the next battle! Top comment wins 👇', ARENA_CX, 1805);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+          // Kéo sát ngay dưới viền khung sân đấu
+          ctx.fillText('Comment the next battle! Top comment wins 👇', ARENA_CX, ARENA_CY + ARENA_HALF_SIZE + 64);
           ctx.restore();
         }
 
@@ -3241,13 +3350,12 @@
           const { winner, loser, realTimer } = this.koState;
           const fade = Math.min(1, realTimer / 0.45);
 
-
           ctx.save();
           ctx.fillStyle = `rgba(5, 6, 11, ${fade * 0.65})`;
           ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
           const popScale = realTimer < 0.25 ? 1.85 - (realTimer / 0.25) * 0.85 : 1.0;
-          ctx.translate(ARENA_CX, 815);
+          ctx.translate(ARENA_CX, ARENA_CY - 125);
           ctx.scale(popScale, popScale);
           ctx.font = `900 160px 'Segoe UI', Impact, sans-serif`;
           ctx.textAlign = 'center';
@@ -3270,13 +3378,13 @@
             ctx.shadowColor = winner.char.color;
             ctx.shadowBlur = 30;
             ctx.fillStyle = winner.char.color;
-            ctx.fillText(`${winner.char.name} WINS!`, ARENA_CX, 955, 960);
+            ctx.fillText(`${winner.char.name} WINS!`, ARENA_CX, ARENA_CY + 10, 960);
             ctx.shadowBlur = 0;
 
             const boxW = 680;
             const boxH = 235;
             const boxX = ARENA_CX - boxW / 2;
-            const boxY = 1015;
+            const boxY = ARENA_CY + 65;
 
             ctx.fillStyle = 'rgba(16, 18, 28, 0.94)';
             ctx.strokeStyle = winner.char.color;

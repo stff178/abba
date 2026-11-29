@@ -1,6 +1,8 @@
 'use strict';
 
 const SkillTimeline = (() => {
+  const CAST_SPEED_SCALE = 0.85; // Tốc độ ra chiêu chậm hơn (0.85x hiện tại)
+  const TIME_MULT = 1 / CAST_SPEED_SCALE;
   const rotation = ['skill1', 'skill2', 'skill1', 'ultimate'];
   const finalRotation = ['skill1', 'ultimate', 'skill2'];
   const timings = {
@@ -36,11 +38,11 @@ const SkillTimeline = (() => {
       slot, kind, name: move?.name, action: move?.action, technique: move?.technique,
       contact: move?.contact, pattern: 'arc', power, spectacle, bend, target, intensity,
       facing: Math.sign(target.x - fighter.x) || (fighter.side ? -1 : 1),
-      charge: (kind === 'signature' && isUltimate ? .39 : charge) * (1 - intensity * .18),
-      active: kind === 'signature'
+      charge: (kind === 'signature' && isUltimate ? .39 : charge) * (1 - intensity * .18) * TIME_MULT,
+      active: (kind === 'signature'
         ? active + (isUltimate ? .18 + stage * .14 : stage * .035) + (spectacle ? .14 : 0) + (boomerang ? .31 : 0)
-        : active,
-      recovery: recovery * (1 - intensity * .5), age: 0, impactAge: null, form: stage,
+        : active) * TIME_MULT,
+      recovery: recovery * (1 - intensity * .5) * TIME_MULT, age: 0, impactAge: null, form: stage,
       color: accents[move?.technique] || FighterForms.color(fighter)
     };
   }
@@ -48,11 +50,13 @@ const SkillTimeline = (() => {
   function advanceRotation(arena, fighter, target, dt) {
     update(arena, fighter, dt);
     if (fighter.skillCast || fighter.formBefore || fighter.motion.dodge > .10 || arena.elapsed < fighter.nextCastAt) return;
+    // Đánh theo lượt (~1.5s/turn): chỉ bên đang tới lượt mới tung chiêu (trừ pha kết liễu cuối trận)
+    if (typeof arena.turnOwner === 'number' && !arena.matchDamage?.closing && fighter.side !== arena.turnOwner) return;
     const sequence = fighter.formStage === 4 ? finalRotation : rotation;
     const slot = sequence[fighter.castIndex % sequence.length];
     fighter.castIndex++;
     begin(fighter, target, slot, arena.intensity);
-    const delay = (1.65 - .72 * arena.intensity) * fighter.castIntervalMultiplier;
+    const delay = (1.65 - .72 * arena.intensity) * fighter.castIntervalMultiplier * TIME_MULT;
     fighter.nextCastAt = arena.elapsed + delay;
   }
 

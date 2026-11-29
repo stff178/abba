@@ -51,6 +51,7 @@ const CombatMovement = (() => {
     const color = FighterForms.color(fighter);
     arena.spawnFloatingText(fighter.x, fighter.y - fighter.radius * 1.25, 'NÉ ĐÒN', color, 27);
     arena.spawnParticles(fighter.x, fighter.y, color, 9, 200);
+    arena.playMissSound?.();
     return true;
   }
 
@@ -111,6 +112,22 @@ const CombatMovement = (() => {
         const blend = Math.min(1, dt * 8);
         fighter.vx += (state.evade.dx * 760 - fighter.vx) * blend;
         fighter.vy += (state.evade.dy * 760 - fighter.vy) * blend;
+      } else if (typeof arena.turnOwner === 'number' && !state.reset && !fighter.motion.dodge && fighter.domainSlowTimer <= 0) {
+        // Turn-based movement: active attacker pursues while defender runs/evades
+        const isAttacker = fighter.side === arena.turnOwner;
+        if (isAttacker) {
+          const toEnemy = Math.atan2(enemy.y - fighter.y, enemy.x - fighter.x);
+          const speed = Math.max(460, fighter.char.speed * 1.15);
+          const blend = Math.min(1, dt * 4.2);
+          fighter.vx += (Math.cos(toEnemy) * speed - fighter.vx) * blend;
+          fighter.vy += (Math.sin(toEnemy) * speed - fighter.vy) * blend;
+        } else {
+          const away = heading(arena, fighter, enemy, approachDirection(fighter, enemy), 195, false);
+          const speed = Math.max(480, fighter.char.speed * 1.22);
+          const blend = Math.min(1, dt * 4.8);
+          fighter.vx += (away.vx * speed - fighter.vx) * blend;
+          fighter.vy += (away.vy * speed - fighter.vy) * blend;
+        }
       }
       state.crowd = distance < reach + 32 ? state.crowd + dt : Math.max(0, state.crowd - dt * 3);
       const crowdLimit = committed ? .43 : .18;
